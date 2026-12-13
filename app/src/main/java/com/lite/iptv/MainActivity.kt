@@ -51,6 +51,10 @@ class MainActivity : Activity() {
         btnLoadUrl = findViewById(R.id.btnLoadUrl)
         tvStatus = findViewById(R.id.tvStatus)
 
+        // PlayerView ko focus lene se rokein taaki remote ke buttons sahi se kaam karein
+        playerView.isFocusable = false
+        playerView.useController = false
+
         adapter = ChannelAdapter { index, _ ->
             playChannel(index)
             hideDrawer()
@@ -186,44 +190,40 @@ class MainActivity : Activity() {
         tvStatus.visibility = View.GONE
     }
 
-    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
-        val isDrawerOpen = drawerContainer.visibility == View.VISIBLE
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN) {
+            val isDrawerOpen = drawerContainer.visibility == View.VISIBLE
 
-        when (keyCode) {
-            KeyEvent.KEYCODE_BACK -> {
-                if (isDrawerOpen) {
-                    hideDrawer()
-                    return true
+            when (event.keyCode) {
+                KeyEvent.KEYCODE_BACK -> {
+                    if (!isDrawerOpen) {
+                        showDrawer()
+                        return true
+                    }
                 }
-            }
-            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
-                if (!isDrawerOpen) {
-                    showDrawer()
-                    return true
+                KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_DPAD_LEFT -> {
+                    if (!isDrawerOpen) {
+                        showDrawer()
+                        return true
+                    }
                 }
-            }
-            KeyEvent.KEYCODE_DPAD_LEFT -> {
-                if (!isDrawerOpen) {
-                    showDrawer()
-                    return true
+                KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_CHANNEL_UP -> {
+                    if (!isDrawerOpen && channels.isNotEmpty()) {
+                        val prev = if (currentIndex - 1 < 0) channels.size - 1 else currentIndex - 1
+                        playChannel(prev)
+                        return true
+                    }
                 }
-            }
-            KeyEvent.KEYCODE_DPAD_UP -> {
-                if (!isDrawerOpen && channels.isNotEmpty()) {
-                    val prev = if (currentIndex - 1 < 0) channels.size - 1 else currentIndex - 1
-                    playChannel(prev)
-                    return true
-                }
-            }
-            KeyEvent.KEYCODE_DPAD_DOWN -> {
-                if (!isDrawerOpen && channels.isNotEmpty()) {
-                    val next = if (currentIndex + 1 >= channels.size) 0 else currentIndex + 1
-                    playChannel(next)
-                    return true
+                KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_CHANNEL_DOWN -> {
+                    if (!isDrawerOpen && channels.isNotEmpty()) {
+                        val next = if (currentIndex + 1 >= channels.size) 0 else currentIndex + 1
+                        playChannel(next)
+                        return true
+                    }
                 }
             }
         }
-        return super.onKeyDown(keyCode, event)
+        return super.dispatchKeyEvent(event)
     }
 
     override fun onStop() {
