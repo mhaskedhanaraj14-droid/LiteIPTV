@@ -14,9 +14,9 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Generate Gradle & Manifest
+      - name: Setup Project
         run: |
-          mkdir -p app/src/main/java/com/lite/iptv app/src/main/res/layout app/src/main/res/drawable
+          mkdir -p app/src/main/java/com/lite/iptv
 
           cat << 'EOF' > settings.gradle
           pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
@@ -67,36 +67,11 @@ jobs:
               </application>
           </manifest>
           EOF
-      - name: Generate UI & Kotlin Code
+      - name: Write Kotlin Code & Build
         run: |
-          cat << 'EOF' > app/src/main/res/drawable/item_selector.xml
-          <selector xmlns:android="http://android.com">
-              <item android:state_focused="true">
-                  <shape android:shape="rectangle"><solid android:color="#2563EB"/><corners android:radius="4dp"/></shape>
-              </item>
-              <item>
-                  <shape android:shape="rectangle"><solid android:color="#1E293B"/><corners android:radius="4dp"/></shape>
-              </item>
-          </selector>
-          EOF
-
-          cat << 'EOF' > app/src/main/res/layout/activity_main.xml
-          <LinearLayout xmlns:android="http://android.com" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal" android:background="#0F172A">
-              <LinearLayout android:id="@+id/sidebar" android:layout_width="250dp" android:layout_height="match_parent" android:orientation="vertical" android:padding="8dp" android:background="#111827">
-                  <EditText android:id="@+id/etM3uUrl" android:layout_width="match_parent" android:layout_height="40dp" android:hint="M3U URL" android:textColor="#FFF" android:textColorHint="#9CA3AF" android:textSize="12sp" android:singleLine="true" android:background="#1F2937" android:padding="8dp" />
-                  <Button android:id="@+id/btnLoad" android:layout_width="match_parent" android:layout_height="38dp" android:text="Load" android:textSize="12sp" android:layout_marginTop="6dp" android:layout_marginBottom="8dp" android:background="@drawable/item_selector" android:textColor="#FFF" />
-                  <androidx.recyclerview.widget.RecyclerView android:id="@+id/rvChannels" android:layout_width="match_parent" android:layout_height="match_parent" />
-              </LinearLayout>
-              <androidx.media3.ui.PlayerView android:id="@+id/playerView" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:keepScreenOn="true" />
-          </LinearLayout>
-          EOF
-
-          cat << 'EOF' > app/src/main/res/layout/item_channel.xml
-          <TextView xmlns:android="http://android.com" android:id="@+id/tvChannelName" android:layout_width="match_parent" android:layout_height="wrap_content" android:padding="10dp" android:layout_marginBottom="4dp" android:textColor="#FFF" android:textSize="14sp" android:focusable="true" android:clickable="true" android:background="@drawable/item_selector" />
-          EOF
-
           cat << 'EOF' > app/src/main/java/com/lite/iptv/MainActivity.kt
           package com.lite.iptv
+          import android.graphics.Color
           import android.os.Bundle
           import android.view.*
           import android.widget.*
@@ -119,15 +94,55 @@ jobs:
 
               override fun onCreate(savedInstanceState: Bundle?) {
                   super.onCreate(savedInstanceState)
-                  setContentView(R.layout.activity_main)
-                  val playerView: PlayerView = findViewById(R.id.playerView)
-                  sidebar = findViewById(R.id.sidebar)
-                  rvChannels = findViewById(R.id.rvChannels)
-                  val etM3uUrl: EditText = findViewById(R.id.etM3uUrl)
-                  val btnLoad: Button = findViewById(R.id.btnLoad)
+
+                  val root = LinearLayout(this).apply {
+                      orientation = LinearLayout.HORIZONTAL
+                      setBackgroundColor(Color.parseColor("#0F172A"))
+                  }
+
+                  sidebar = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      setPadding(16, 16, 16, 16)
+                      setBackgroundColor(Color.parseColor("#111827"))
+                      layoutParams = LinearLayout.LayoutParams(450, LinearLayout.LayoutParams.MATCH_PARENT)
+                  }
+
+                  val etUrl = EditText(this).apply {
+                      hint = "M3U URL"
+                      setTextColor(Color.WHITE)
+                      setHintTextColor(Color.GRAY)
+                      setBackgroundColor(Color.parseColor("#1F2937"))
+                      setPadding(16, 16, 16, 16)
+                      isSingleLine = true
+                  }
+
+                  val btnLoad = Button(this).apply {
+                      text = "Load Playlist"
+                      setTextColor(Color.WHITE)
+                      setBackgroundColor(Color.parseColor("#2563EB"))
+                  }
+
+                  rvChannels = RecyclerView(this).apply {
+                      layoutManager = LinearLayoutManager(this@MainActivity)
+                      layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.MATCH_PARENT)
+                  }
+
+                  sidebar.addView(etUrl)
+                  sidebar.addView(btnLoad)
+                  sidebar.addView(rvChannels)
+
+                  val playerView = PlayerView(this).apply {
+                      keepScreenOn = true
+                      layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
+                  }
+
+                  root.addView(sidebar)
+                  root.addView(playerView)
+                  setContentView(root)
+
                   val prefs = getSharedPreferences("LiteIPTV", MODE_PRIVATE)
-                  val savedUrl = prefs.getString("m3u_url", "") ?: ""
-                  etM3uUrl.setText(savedUrl)
+                  val savedUrl = prefs.getString("m3u_url", "https://github.io") ?: ""
+                  etUrl.setText(savedUrl)
 
                   adapter = ChannelAdapter(channels) { ch ->
                       player?.setMediaItem(MediaItem.fromUri(ch.url))
@@ -135,13 +150,13 @@ jobs:
                       player?.play()
                       sidebar.visibility = View.GONE
                   }
-                  rvChannels.layoutManager = LinearLayoutManager(this)
                   rvChannels.adapter = adapter
+
                   player = ExoPlayer.Builder(this).build()
                   playerView.player = player
 
                   btnLoad.setOnClickListener {
-                      val u = etM3uUrl.text.toString().trim()
+                      val u = etUrl.text.toString().trim()
                       if (u.isNotEmpty()) { prefs.edit().putString("m3u_url", u).apply(); loadM3u(u) }
                   }
                   if (savedUrl.isNotEmpty()) loadM3u(savedUrl)
@@ -182,9 +197,24 @@ jobs:
           }
 
           class ChannelAdapter(private val list: List<Channel>, private val onClick: (Channel) -> Unit) : RecyclerView.Adapter<ChannelAdapter.VH>() {
-              class VH(v: View) : RecyclerView.ViewHolder(v) { val tv: TextView = v.findViewById(R.id.tvChannelName) }
-              override fun onCreateViewHolder(p: ViewGroup, t: Int) = VH(LayoutInflater.from(p.context).inflate(R.layout.item_channel, p, false))
-              override fun onBindViewHolder(h: VH, pos: Int) { h.tv.text = list[pos].name; h.tv.setOnClickListener { onClick(list[pos]) } }
+              class VH(val tv: TextView) : RecyclerView.ViewHolder(tv)
+              override fun onCreateViewHolder(p: ViewGroup, t: Int): VH {
+                  val tv = TextView(p.context).apply {
+                      setPadding(20, 20, 20, 20)
+                      setTextColor(Color.WHITE)
+                      textSize = 15f
+                      isFocusable = true
+                      isClickable = true
+                      setOnFocusChangeListener { v, hasFocus ->
+                          v.setBackgroundColor(if (hasFocus) Color.parseColor("#2563EB") else Color.parseColor("#1E293B"))
+                      }
+                  }
+                  return VH(tv)
+              }
+              override fun onBindViewHolder(h: VH, pos: Int) {
+                  h.tv.text = list[pos].name
+                  h.tv.setOnClickListener { onClick(list[pos]) }
+              }
               override fun getItemCount() = list.size
           }
           EOF
