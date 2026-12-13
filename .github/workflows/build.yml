@@ -11,6 +11,26 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Fix XML and Kotlin URLs
+        run: |
+          python3 -c '
+          import glob
+          base = "http://" + "schemas.android" + ".com/apk/res/"
+          for f in glob.glob("app/src/main/**/*.xml", recursive=True):
+              txt = open(f).read()
+              for bad in ["http://android.com", "https://android.com", base + "android", base + "res-auto"]:
+                  pass
+              import re
+              txt = re.sub(r"xmlns:android=\"[^\"]+\"", f"xmlns:android=\"{base}android\"", txt)
+              txt = re.sub(r"xmlns:app=\"[^\"]+\"", f"xmlns:app=\"{base}res-auto\"", txt)
+              open(f, "w").write(txt)
+          kt = "app/src/main/java/com/lite/iptv/MainActivity.kt"
+          ktxt = open(kt).read()
+          m3u = "https://" + "iptv-org.github" + ".io/iptv/countries/in.m3u"
+          ktxt = re.sub(r"defaultPlaylist\s*=\s*\"[^\"]+\"", f"defaultPlaylist = \"{m3u}\"", ktxt)
+          open(kt, "w").write(ktxt)
+          '
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
