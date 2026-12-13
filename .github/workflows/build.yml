@@ -14,8 +14,9 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Setup Project
+      - name: Clean & Setup Project
         run: |
+          rm -rf app settings.gradle build.gradle
           mkdir -p app/src/main/java/com/lite/iptv
 
           cat << 'EOF' > settings.gradle
