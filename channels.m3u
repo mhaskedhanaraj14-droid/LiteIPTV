@@ -3,10 +3,10 @@
 #EXTVLCOPT:http-referrer=https://ndtv.com
 https://akamaized.net
 #EXTINF:-1 tvg-id="ZeeMarathi.in@HD" group-title="Entertainment",Zee Marathi HD (1080p)
-http://111.88.78.21:8000/play/a0rt/index.m3u8
+http://111.88.78
 #EXTINF:-1 tvg-id="SonyYay.in@SD" group-title="Kids",Sony Yay! (1080p)
-https://r2.amml.in/sony-yay/live.m3u8
+https://amml.in
 #EXTINF:-1 tvg-id="DisneyChannel.us@East" tvg-logo="https://wikimedia.org" group-title="Kids",Disney Channel (720p)
 http://4.30.180
 #EXTINF:-1 tvg-id="StarGold.in@HD" group-title="Movies",Star Gold HD (1080p)
-http://149.71.34.166:8000/play/a01b/index.m3u8
+http://149.71.34
