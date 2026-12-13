@@ -37,8 +37,7 @@ jobs:
                       <solid android:color="#00000000" />
                   </shape>
               </item>
-          </selector>
-          ''')
+          </selector>'''.strip())
 
           open("app/src/main/res/layout/item_channel.xml", "w").write(f'''<?xml version="1.0" encoding="utf-8"?>
           <TextView xmlns:android="{ns_android}"
@@ -53,8 +52,7 @@ jobs:
               android:paddingHorizontal="12dp"
               android:paddingVertical="10dp"
               android:textColor="#FFFFFF"
-              android:textSize="15sp" />
-          ''')
+              android:textSize="15sp" />'''.strip())
 
           open("app/src/main/res/layout/activity_main.xml", "w").write(f'''<?xml version="1.0" encoding="utf-8"?>
           <FrameLayout xmlns:android="{ns_android}"
@@ -105,10 +103,9 @@ jobs:
                       android:layout_weight="1"
                       android:scrollbars="vertical" />
               </LinearLayout>
-          </FrameLayout>
-          ''')
+          </FrameLayout>'''.strip())
 
-          manifest = open("app/src/main/AndroidManifest.xml").read()
+          manifest = open("app/src/main/AndroidManifest.xml").read().strip()
           manifest = re.sub(r'xmlns:android="[^"]+"', f'xmlns:android="{ns_android}"', manifest)
           open("app/src/main/AndroidManifest.xml", "w").write(manifest)
 
@@ -138,4 +135,3 @@ jobs:
         with:
           name: LiteIPTV-Release-APK
           path: app/build/outputs/apk/release/*.apk
-
