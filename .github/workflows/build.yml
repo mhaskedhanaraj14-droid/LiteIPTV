@@ -2,119 +2,16 @@ name: Build LiteIPTV APK
 
 on:
   push:
-    branches: [ "main", "master" ]
+    branches: [ main ]
   workflow_dispatch:
 
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Rewrite Clean XMLs and URLs
-        run: |
-          python3 - << 'EOF'
-          import re
-          ns_android = "http://" + "schemas.android" + ".com/apk/res/android"
-          ns_app = "http://" + "schemas.android" + ".com/apk/res-auto"
-
-          open("app/src/main/res/drawable/bg_channel_selector.xml", "w").write(f'''<?xml version="1.0" encoding="utf-8"?>
-          <selector xmlns:android="{ns_android}">
-              <item android:state_focused="true">
-                  <shape android:shape="rectangle">
-                      <solid android:color="#2563EB" />
-                      <corners android:radius="4dp" />
-                  </shape>
-              </item>
-              <item android:state_selected="true">
-                  <shape android:shape="rectangle">
-                      <solid android:color="#1E293B" />
-                      <corners android:radius="4dp" />
-                  </shape>
-              </item>
-              <item>
-                  <shape android:shape="rectangle">
-                      <solid android:color="#00000000" />
-                  </shape>
-              </item>
-          </selector>'''.strip())
-
-          open("app/src/main/res/layout/item_channel.xml", "w").write(f'''<?xml version="1.0" encoding="utf-8"?>
-          <TextView xmlns:android="{ns_android}"
-              android:id="@+id/tvChannelName"
-              android:layout_width="match_parent"
-              android:layout_height="wrap_content"
-              android:background="@drawable/bg_channel_selector"
-              android:ellipsize="end"
-              android:focusable="true"
-              android:focusableInTouchMode="true"
-              android:maxLines="1"
-              android:paddingHorizontal="12dp"
-              android:paddingVertical="10dp"
-              android:textColor="#FFFFFF"
-              android:textSize="15sp" />'''.strip())
-
-          open("app/src/main/res/layout/activity_main.xml", "w").write(f'''<?xml version="1.0" encoding="utf-8"?>
-          <FrameLayout xmlns:android="{ns_android}"
-              xmlns:app="{ns_app}"
-              android:layout_width="match_parent"
-              android:layout_height="match_parent"
-              android:background="#000000"
-              android:keepScreenOn="true">
-              <androidx.media3.ui.PlayerView
-                  android:id="@+id/playerView"
-                  android:layout_width="match_parent"
-                  android:layout_height="match_parent"
-                  app:use_controller="false"
-                  app:resize_mode="fit" />
-              <TextView
-                  android:id="@+id/tvStatus"
-                  android:layout_width="wrap_content"
-                  android:layout_height="wrap_content"
-                  android:layout_gravity="top|end"
-                  android:layout_margin="16dp"
-                  android:background="#AA000000"
-                  android:paddingHorizontal="12dp"
-                  android:paddingVertical="6dp"
-                  android:textColor="#FFFFFF"
-                  android:textSize="14sp"
-                  android:visibility="gone" />
-              <LinearLayout
-                  android:id="@+id/drawerContainer"
-                  android:layout_width="300dp"
-                  android:layout_height="match_parent"
-                  android:background="#E60F172A"
-                  android:orientation="vertical"
-                  android:padding="10dp">
-                  <Button
-                      android:id="@+id/btnLoadUrl"
-                      android:layout_width="match_parent"
-                      android:layout_height="42dp"
-                      android:layout_marginBottom="8dp"
-                      android:background="@drawable/bg_channel_selector"
-                      android:focusable="true"
-                      android:text="+ Load M3U URL"
-                      android:textColor="#FFFFFF"
-                      android:textSize="14sp" />
-                  <androidx.recyclerview.widget.RecyclerView
-                      android:id="@+id/rvChannels"
-                      android:layout_width="match_parent"
-                      android:layout_height="0dp"
-                      android:layout_weight="1"
-                      android:scrollbars="vertical" />
-              </LinearLayout>
-          </FrameLayout>'''.strip())
-
-          manifest = open("app/src/main/AndroidManifest.xml").read().strip()
-          manifest = re.sub(r'xmlns:android="[^"]+"', f'xmlns:android="{ns_android}"', manifest)
-          open("app/src/main/AndroidManifest.xml", "w").write(manifest)
-
-          kt = "app/src/main/java/com/lite/iptv/MainActivity.kt"
-          ktxt = open(kt).read()
-          m3u = "https://" + "iptv-org.github" + ".io/iptv/countries/in.m3u"
-          ktxt = re.sub(r'defaultPlaylist\s*=\s*"[^"]+"', f'defaultPlaylist = "{m3u}"', ktxt)
-          open(kt, "w").write(ktxt)
-          EOF
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -122,16 +19,198 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
+      - name: Create Gradle & Manifest
+        run: |
+          mkdir -p app/src/main/java/com/lite/iptv app/src/main/res/layout app/src/main/res/drawable
+
+          cat << 'EOF' > settings.gradle
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }
+          rootProject.name = "LiteIPTV"
+          include ':app'
+          EOF
+
+          cat << 'EOF' > build.gradle
+          plugins {
+              id 'com.android.application' version '8.2.2' apply false
+              id 'org.jetbrains.kotlin.android' version '1.9.22' apply false
+          }
+          EOF
+
+          cat << 'EOF' > app/build.gradle
+          plugins { id 'com.android.application'; id 'org.jetbrains.kotlin.android' }
+          android {
+              namespace 'com.lite.iptv'
+              compileSdk 34
+              defaultConfig { applicationId "com.lite.iptv"; minSdk 21; targetSdk 34; versionCode 1; versionName "1.0" }
+              compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+              kotlinOptions { jvmTarget = '17' }
+          }
+          dependencies {
+              implementation 'androidx.core:core-ktx:1.12.0'
+              implementation 'androidx.appcompat:appcompat:1.6.1'
+              implementation 'androidx.recyclerview:recyclerview:1.3.2'
+              implementation 'androidx.media3:media3-exoplayer:1.2.1'
+              implementation 'androidx.media3:media3-exoplayer-hls:1.2.1'
+              implementation 'androidx.media3:media3-ui:1.2.1'
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/AndroidManifest.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://android.com">
+              <uses-permission android:name="android.permission.INTERNET" />
+              <uses-feature android:name="android.software.leanback" android:required="false" />
+              <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+              <application android:label="LiteIPTV" android:usesCleartextTraffic="true" android:theme="@style/Theme.AppCompat.NoActionBar">
+                  <activity android:name=".MainActivity" android:exported="true" android:screenOrientation="landscape">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                          <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          EOF
+      - name: Create UI & Kotlin Code
+        run: |
+          cat << 'EOF' > app/src/main/res/drawable/item_selector.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <selector xmlns:android="http://android.com">
+              <item android:state_focused="true">
+                  <shape android:shape="rectangle"><solid android:color="#2563EB"/><corners android:radius="4dp"/></shape>
+              </item>
+              <item>
+                  <shape android:shape="rectangle"><solid android:color="#1E293B"/><corners android:radius="4dp"/></shape>
+              </item>
+          </selector>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/layout/activity_main.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <LinearLayout xmlns:android="http://android.com" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal" android:background="#0F172A">
+              <LinearLayout android:id="@+id/sidebar" android:layout_width="250dp" android:layout_height="match_parent" android:orientation="vertical" android:padding="8dp" android:background="#111827">
+                  <EditText android:id="@+id/etM3uUrl" android:layout_width="match_parent" android:layout_height="40dp" android:hint="M3U URL" android:textColor="#FFF" android:textColorHint="#9CA3AF" android:textSize="12sp" android:singleLine="true" android:background="#1F2937" android:padding="8dp" />
+                  <Button android:id="@+id/btnLoad" android:layout_width="match_parent" android:layout_height="38dp" android:text="Load" android:textSize="12sp" android:layout_marginTop="6dp" android:layout_marginBottom="8dp" android:background="@drawable/item_selector" android:textColor="#FFF" />
+                  <androidx.recyclerview.widget.RecyclerView android:id="@+id/rvChannels" android:layout_width="match_parent" android:layout_height="match_parent" />
+              </LinearLayout>
+              <androidx.media3.ui.PlayerView android:id="@+id/playerView" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:keepScreenOn="true" />
+          </LinearLayout>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/layout/item_channel.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <TextView xmlns:android="http://android.com" android:id="@+id/tvChannelName" android:layout_width="match_parent" android:layout_height="wrap_content" android:padding="10dp" android:layout_marginBottom="4dp" android:textColor="#FFF" android:textSize="14sp" android:focusable="true" android:clickable="true" android:background="@drawable/item_selector" />
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/lite/iptv/MainActivity.kt
+          package com.lite.iptv
+
+          import android.os.Bundle
+          import android.view.*
+          import android.widget.*
+          import androidx.appcompat.app.AppCompatActivity
+          import androidx.media3.common.MediaItem
+          import androidx.media3.exoplayer.ExoPlayer
+          import androidx.media3.ui.PlayerView
+          import androidx.recyclerview.widget.*
+          import java.net.URL
+          import kotlin.concurrent.thread
+
+          data class Channel(val name: String, val url: String)
+
+          class MainActivity : AppCompatActivity() {
+              private var player: ExoPlayer? = null
+              private lateinit var sidebar: LinearLayout
+              private lateinit var rvChannels: RecyclerView
+              private val channels = mutableListOf<Channel>()
+              private lateinit var adapter: ChannelAdapter
+
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+                  setContentView(R.layout.activity_main)
+                  val playerView: PlayerView = findViewById(R.id.playerView)
+                  sidebar = findViewById(R.id.sidebar)
+                  rvChannels = findViewById(R.id.rvChannels)
+                  val etM3uUrl: EditText = findViewById(R.id.etM3uUrl)
+                  val btnLoad: Button = findViewById(R.id.btnLoad)
+
+                  val prefs = getSharedPreferences("LiteIPTV", MODE_PRIVATE)
+                  val savedUrl = prefs.getString("m3u_url", "") ?: ""
+                  etM3uUrl.setText(savedUrl)
+
+                  adapter = ChannelAdapter(channels) { ch ->
+                      player?.setMediaItem(MediaItem.fromUri(ch.url))
+                      player?.prepare()
+                      player?.play()
+                      sidebar.visibility = View.GONE
+                  }
+                  rvChannels.layoutManager = LinearLayoutManager(this)
+                  rvChannels.adapter = adapter
+
+                  player = ExoPlayer.Builder(this).build()
+                  playerView.player = player
+
+                  btnLoad.setOnClickListener {
+                      val u = etM3uUrl.text.toString().trim()
+                      if (u.isNotEmpty()) { prefs.edit().putString("m3u_url", u).apply(); loadM3u(u) }
+                  }
+                  if (savedUrl.isNotEmpty()) loadM3u(savedUrl)
+              }
+
+              private fun loadM3u(url: String) {
+                  Toast.makeText(this, "Loading...", Toast.LENGTH_SHORT).show()
+                  thread {
+                      try {
+                          val list = mutableListOf<Channel>()
+                          var name = "Channel"
+                          for (line in URL(url).readText().lines()) {
+                              val t = line.trim()
+                              if (t.startsWith("#EXTINF:")) name = t.substringAfterLast(",").trim()
+                              else if (t.startsWith("http")) list.add(Channel(name, t))
+                          }
+                          runOnUiThread {
+                              channels.clear(); channels.addAll(list); adapter.notifyDataSetChanged()
+                              Toast.makeText(this, "Loaded ${list.size}", Toast.LENGTH_SHORT).show()
+                              if (list.isNotEmpty()) rvChannels.requestFocus()
+                          }
+                      } catch (e: Exception) {
+                          runOnUiThread { Toast.makeText(this, "Failed", Toast.LENGTH_SHORT).show() }
+                      }
+                  }
+              }
+
+              override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+                  if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER || keyCode == KeyEvent.KEYCODE_MENU) {
+                      if (sidebar.visibility == View.GONE) { sidebar.visibility = View.VISIBLE; rvChannels.requestFocus(); return true }
+                  } else if (keyCode == KeyEvent.KEYCODE_BACK && sidebar.visibility == View.VISIBLE) {
+                      sidebar.visibility = View.GONE; return true
+                  }
+                  return super.onKeyDown(keyCode, event)
+              }
+
+              override fun onDestroy() { super.onDestroy(); player?.release() }
+          }
+
+          class ChannelAdapter(private val list: List<Channel>, private val onClick: (Channel) -> Unit) : RecyclerView.Adapter<ChannelAdapter.VH>() {
+              class VH(v: View) : RecyclerView.ViewHolder(v) { val tv: TextView = v.findViewById(R.id.tvChannelName) }
+              override fun onCreateViewHolder(p: ViewGroup, t: Int) = VH(LayoutInflater.from(p.context).inflate(R.layout.item_channel, p, false))
+              override fun onBindViewHolder(h: VH, pos: Int) { h.tv.text = list[pos].name; h.tv.setOnClickListener { onClick(list[pos]) } }
+              override fun getItemCount() = list.size
+          }
+          EOF
+
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v3
         with:
-          gradle-version: '8.7'
+          gradle-version: '8.4'
 
-      - name: Build Release APK
-        run: gradle assembleRelease
+      - name: Build Debug APK
+        run: gradle assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: LiteIPTV-Release-APK
-          path: app/build/outputs/apk/release/*.apk
+          name: LiteIPTV-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
